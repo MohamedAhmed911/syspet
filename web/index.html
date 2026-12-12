@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SysPet - Khufu the Camel</title>
+<style>
+:root{--bg:#f6efe0;--ink:#2b2118;--card:#fffaf0;--line:#d9c9a8;--accent:#b5651d;--mood:#2f7d4f}
+@media (prefers-color-scheme:dark){:root{--bg:#1f1a14;--ink:#f3e9d6;--card:#2a231b;--line:#4a3d2c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Georgia,serif;padding:20px;max-width:900px;margin:auto}
+h1{margin:0 0 4px}.sub{opacity:.7;margin:0 0 20px}
+.pet{background:var(--card);border:3px solid var(--mood);border-radius:20px;padding:24px;text-align:center;transition:border-color .4s}
+.face{font:bold 72px/1.2 "Courier New",monospace;color:var(--mood)}
+.say{font-size:20px;margin:6px 0}.why{opacity:.7;font-size:14px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:16px 0}
+.nums div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+.nums b{display:block;font-size:24px;font-family:"Courier New",monospace}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+h2{margin:0 0 8px;font-size:18px}
+ul{margin:0;padding-left:18px}li{font-family:"Courier New",monospace;font-size:13px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid var(--line);padding:6px 10px;text-align:left}
+svg{width:100%;height:180px;background:var(--bg);border-radius:8px}
+</style></head><body>
+<h1>Khufu the Camel</h1><p class="sub">SysPet: your computer has feelings. Team: write your own creature name here.</p>
+<div class="pet" id="pet"><div class="face" id="face">(...)</div><div class="say" id="say">Waking up...</div><div class="why" id="why"></div></div>
+<div class="nums">
+<div>CPU<b id="cpu">-</b></div><div>Memory<b id="mem">-</b></div><div>Disk<b id="disk">-</b></div>
+<div>Load<b id="load">-</b></div><div>Temp<b id="temp">-</b></div><div>Zombies<b id="zom">-</b></div></div>
+<section><h2>Last 5 alerts</h2><ul id="alerts"><li>none yet</li></ul></section>
+<section><h2>Report: last hour</h2>
+<svg id="chart" viewBox="0 0 600 180" preserveAspectRatio="none"></svg>
+<p class="why">Orange: CPU %. Green: memory %. Blue: disk %.</p>
+<div class="scroll"><table><thead><tr><th>Mood</th><th>Samples</th><th>Share</th></tr></thead><tbody id="rep"></tbody></table></div>
+<p class="why" id="stats"></p></section>
+<script>
+// each mood: face, colour, sentence (change these to make your creature unique)
+const M={
+happy:["(^_^)","#2f7d4f","I feel great! Nothing is burning."],
+tired:["(-_-)z","#c98a00","Too much work... I need a rest."],
+hungry:["(o_o)~","#c4561d","Feed me space! The disk is almost full."],
+feverish:["(>_<)","#c0261f","I am hot! Something is wrong inside."],
+scared:["(O_O)!","#6a3fc4","Someone suspicious is near!"],
+worried:["(._.)?","#2a6fb0","I think trouble is coming soon..."],
+sleeping:["(u_u)","#5a6b7a","Zzz... nobody is using me."]};
+const $=id=>document.getElementById(id);
+async function get(u){const r=await fetch(u+"?t="+Date.now());if(!r.ok)throw 0;return r.text()}
+async function live(){try{
+ const s=JSON.parse(await get("data/status.json")),m=M[s.mood]||M.happy;
+ $("face").textContent=m[0];$("say").textContent=m[2];$("why").textContent=s.why;
+ document.documentElement.style.setProperty("--mood",m[1]);
+ $("cpu").textContent=s.cpu+"%";$("mem").textContent=s.mem+"%";$("disk").textContent=s.disk+"%";
+ $("load").textContent=s.load;$("temp").textContent=s.temp?s.temp+"C":"n/a";$("zom").textContent=s.zombies;
+}catch(e){$("say").textContent="Waiting for the collector...";}
+try{const a=(await get("data/alerts.log")).trim().split("\n").slice(-5).reverse();
+ $("alerts").innerHTML=a.map(x=>"<li></li>").join("");[...$("alerts").children].forEach((li,i)=>li.textContent=a[i]);}catch(e){}}
+async function report(){try{
+ const rows=(await get("data/history.csv")).trim().split("\n").slice(1).slice(-720).map(r=>r.split(","));
+ if(!rows.length)return;
+ const line=(i,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2" points="${rows.map((r,k)=>(k/Math.max(rows.length-1,1)*600)+","+(180-r[i]*1.8)).join(" ")}"/>`;
+ $("chart").innerHTML=line(1,"#e07b00")+line(2,"#2f7d4f")+line(3,"#2a6fb0");
+ const c={};rows.forEach(r=>c[r[7]]=(c[r[7]]||0)+1);
+ $("rep").innerHTML=Object.entries(c).map(([k,v])=>`<tr><td>${(M[k]||[""])[0]} ${k}</td><td>${v}</td><td>${Math.round(100*v/rows.length)}%</td></tr>`).join("");
+ const cp=rows.map(r=>+r[1]);$("stats").textContent=`CPU average ${Math.round(cp.reduce((a,b)=>a+b,0)/cp.length)}%, maximum ${Math.max(...cp)}%, ${rows.length} samples.`;
+}catch(e){}}
+live();report();setInterval(live,2000);setInterval(report,15000);
+</script></body></html>
